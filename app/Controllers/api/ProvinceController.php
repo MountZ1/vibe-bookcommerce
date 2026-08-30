@@ -17,7 +17,7 @@ class ProvinceController extends BaseController
 
   public function apiList()
   {
-    $name = $this->request->getGet('name');
+    $name = $this->request->getGet('name') ?? $this->request->getGet('search');
 
     [$provinces, $pager] = $this->provincesService->getList($name);
 

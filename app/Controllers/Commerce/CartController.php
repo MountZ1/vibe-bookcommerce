@@ -15,6 +15,22 @@ class CartController extends BaseController
     $this->cartModel = new Cart();
   }
 
+  public function index()
+  {
+    if (!session()->get('isLoggedIn')) {
+      return redirect()->to("/login");
+    }
+
+    return view("Commerce/cart/index", [
+      'cartItems' => $this->cartModel
+        ->select('carts.*, books.title as title, books.slug as slug, books.image as image, books.price as price, authors.name as author_name')
+        ->join('books', 'books.id = carts.book_id', 'inner')
+        ->join('authors', 'books.author_id = authors.id')
+        ->where('carts.user_id', session()->get('user_id'))
+        ->findAll(),
+    ]);
+  }
+
   public function add()
   {
     if (!session()->get('isLoggedIn')) {
@@ -49,6 +65,57 @@ class CartController extends BaseController
     return $this->response->setJSON([
       'success'    => true,
       'message'    => 'Berhasil ditambahkan ke keranjang.',
+      'cart_count' => $cartCount,
+    ]);
+  }
+
+  public function update()
+  {
+    $userId  = session()->get('user_id');
+    $cartId  = $this->request->getJSON()->cart_id ?? null;
+    $qty     = (int) ($this->request->getJSON()->quantity ?? 1);
+
+    if (!$cartId || $qty < 1) {
+      return $this->response->setJSON(['success' => false, 'message' => 'Data tidak valid.']);
+    }
+
+    $item = $this->cartModel->where('id', $cartId)->where('user_id', $userId)->first();
+
+    if (!$item) {
+      return $this->response->setJSON(['success' => false, 'message' => 'Item tidak ditemukan.']);
+    }
+
+    $this->cartModel->update($cartId, ['quantity' => $qty]);
+
+    $cartCount = $this->cartModel->where('user_id', $userId)->countAllResults();
+
+    return $this->response->setJSON([
+      'success'    => true,
+      'cart_count' => $cartCount,
+    ]);
+  }
+
+  public function remove()
+  {
+    $userId = session()->get('user_id');
+    $cartId = $this->request->getJSON()->cart_id ?? null;
+
+    if (!$cartId) {
+      return $this->response->setJSON(['success' => false, 'message' => 'Data tidak valid.']);
+    }
+
+    $item = $this->cartModel->where('id', $cartId)->where('user_id', $userId)->first();
+
+    if (!$item) {
+      return $this->response->setJSON(['success' => false, 'message' => 'Item tidak ditemukan.']);
+    }
+
+    $this->cartModel->delete($cartId);
+
+    $cartCount = $this->cartModel->where('user_id', $userId)->countAllResults();
+
+    return $this->response->setJSON([
+      'success'    => true,
       'cart_count' => $cartCount,
     ]);
   }
